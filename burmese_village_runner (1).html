@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ငတတ်ပြား - Burmese Village Runner</title>
+  <style>
+    :root {
+      --bg1: #f7d9a1;
+      --bg2: #f4b179;
+      --bg3: #d9784e;
+      --text: #fff7ea;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #ffe6b9 0%, #d8895e 55%, #7b4527 100%);
+      font-family: Arial, "Noto Sans Myanmar", "Myanmar Text", sans-serif;
+      overflow: hidden;
+    }
+
+    .game-shell {
+      position: relative;
+      width: min(100vw, 1100px);
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+      border: 3px solid rgba(255, 255, 255, 0.18);
+      background: #000;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: linear-gradient(to bottom, var(--bg1), var(--bg2) 60%, var(--bg3));
+      cursor: pointer;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(to bottom, rgba(63, 24, 10, 0.12), rgba(25, 10, 6, 0.38));
+      color: var(--text);
+      transition: opacity 0.25s ease;
+    }
+
+    .hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      width: min(92%, 520px);
+      padding: 28px 28px 22px;
+      border-radius: 24px;
+      background: rgba(62, 30, 16, 0.68);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.15;
+      letter-spacing: 0.3px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .subtitle {
+      margin: 10px 0 22px;
+      font-size: 15px;
+      opacity: 0.92;
+      line-height: 1.55;
+    }
+
+    .button-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    button {
+      border: 0;
+      padding: 13px 18px;
+      border-radius: 999px;
+      min-width: 140px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      background: linear-gradient(to bottom, #b47434, #7d491f);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 8px 18px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+
+    .ghost {
+      background: linear-gradient(to bottom, #7f7a73, #534e47);
+    }
+
+    .tips {
+      margin-top: 16px;
+      font-size: 13px;
+      opacity: 0.9;
+      line-height: 1.6;
+    }
+
+    .score-big {
+      font-size: clamp(32px, 5vw, 56px);
+      font-weight: 800;
+      margin: 10px 0 0;
+      color: #ffe48f;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .credit {
+      position: absolute;
+      bottom: 10px;
+      right: 14px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.72);
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <canvas id="game" width="1280" height="720" aria-label="Burmese village endless runner game"></canvas>
+
+    <div id="startOverlay" class="overlay">
+      <div class="panel">
+        <h1>ငတတ်ပြား<br>တောရွာပျံပြေးပွဲ</h1>
+        <div class="subtitle">
+          Jetpack Joyride vibe နဲ့ Burmese old village style endless runner.<br>
+          Space / Click / Hold = ပျံတက်မယ်
+        </div>
+        <div class="button-row">
+          <button id="startBtn">Start Game</button>
+          <button id="exitBtn" class="ghost">Exit</button>
+        </div>
+        <div class="tips">
+          Coins = +1 &nbsp; • &nbsp; Gems = +5 &nbsp; • &nbsp; Oil Pot = +3<br>
+          Bamboo spikes, logs, birds, top wheels ကိုရှောင်ပါ
+        </div>
+      </div>
+    </div>
+
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="panel">
+        <h1>Game Over</h1>
+        <div class="subtitle">တောလမ်းမှာ အတားအဆီးထိသွားပြီ</div>
+        <div class="score-big" id="finalScore">0</div>
+        <div class="subtitle" id="bestScore">Best: 0</div>
+        <div class="button-row">
+          <button id="restartBtn">Restart</button>
+          <button id="menuBtn" class="ghost">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="credit">Canvas only • No external libraries</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const bestScoreEl = document.getElementById('bestScore');
+    const startBtn = document.getElementById('startBtn');
+    const exitBtn = document.getElementById('exitBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const menuBtn = document.getElementById('menuBtn');
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const GROUND_Y = H - 110;
+
+    const state = {
+      mode: 'menu',
+      score: 0,
+      coins: 0,
+      gems: 0,
+      oils: 0,
+      best: Number(localStorage.getItem('burmeseRunnerBest') || 0),
+      speed: 420,
+      time: 0,
+      holdFly: false,
+      shake: 0,
+      showExitMessage: false,
+      audioEnabled: false
+    };
+
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.musicClock = 0;
+        this.musicStep = 0;
+        this.notes = [261.63, 329.63, 392.0, 329.63, 293.66, 392.0, 440.0, 392.0];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        state.audioEnabled = !!this.ctx;
+      }
+
+      tone(freq, duration = 0.08, type = 'sine', volume = 0.03) {
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      collectCoin() {
+        this.tone(880, 0.05, 'triangle', 0.035);
+        setTimeout(() => this.tone(1174.66, 0.06, 'triangle', 0.03), 35);
+      }
+
+      collectGem() {
+        this.tone(740, 0.08, 'square', 0.03);
+        setTimeout(() => this.tone(988, 0.08, 'square', 0.025), 40);
+      }
+
+      hit() {
+        this.tone(140, 0.18, 'sawtooth', 0.05);
+      }
+
+      button() {
+        this.tone(520, 0.05, 'triangle', 0.02);
+      }
+
+      tick(dt) {
+        if (state.mode !== 'playing' || !this.ctx) return;
+        this.musicClock += dt;
+        if (this.musicClock > 0.42) {
+          this.musicClock = 0;
+          const note = this.notes[this.musicStep % this.notes.length];
+          this.tone(note, 0.14, 'triangle', 0.015);
+          this.musicStep++;
+        }
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+    function aabb(a, b) {
+      return a.x < b.x + b.w &&
+             a.x + a.w > b.x &&
+             a.y < b.y + b.h &&
+             a.y + a.h > b.y;
+    }
+
+    function rectsOverlap(a, b, pad = 0) {
+      return a.x < b.x + b.w + pad &&
+             a.x + a.w + pad > b.x &&
+             a.y < b.y + b.h + pad &&
+             a.y + a.h + pad > b.y;
+    }
+
+    function getCanvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+      };
+    }
+
+    function isPauseButtonHit(point) {
+      return point.x >= W - 94 && point.x <= W - 32 && point.y >= 18 && point.y <= 72;
+    }
+
+    class Particle {
+      constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = rand(-120, 120);
+        this.vy = rand(-160, -20);
+        this.life = rand(0.35, 0.7);
+        this.maxLife = this.life;
+        this.r = rand(3, 7);
+        this.color = color;
+      }
+
+      update(dt) {
+        this.life -= dt;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.vy += 240 * dt;
+      }
+
+      draw(ctx) {
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r * alpha, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    class Player {
+      constructor() {
+        this.x = 150;
+        this.y = GROUND_Y - 112;
+        this.w = 64;
+        this.h = 112;
+        this.vy = 0;
+        this.gravity = 980;
+        this.flyForce = -1180;
+        this.tapLift = 320;
+        this.maxFall = 740;
+        this.anim = 0;
+        this.onGround = true;
+      }
+
+      reset() {
+        this.y = GROUND_Y - this.h;
+        this.vy = 0;
+        this.anim = 0;
+        this.onGround = true;
+      }
+
+      boost() {
+        const lift = this.onGround ? this.tapLift + 70 : this.tapLift;
+        this.vy = Math.max(-640, this.vy - lift);
+      }
+
+      update(dt) {
+        this.anim += dt * 10;
+
+        if (state.holdFly) {
+          this.vy += this.flyForce * dt;
+        }
+
+        this.vy += this.gravity * dt;
+        this.vy = clamp(this.vy, -640, this.maxFall);
+        this.y += this.vy * dt;
+
+        if (this.y + this.h >= GROUND_Y) {
+          this.y = GROUND_Y - this.h;
+          this.vy = 0;
+          this.onGround = true;
+        } else {
+          this.onGround = false;
+        }
+
+        this.y = clamp(this.y, 40, GROUND_Y - this.h);
+      }
+
+      getHitbox() {
+        return { x: this.x + 12, y: this.y + 10, w: this.w - 24, h: this.h - 10 };
+      }
+
+      draw(ctx) {
+        const bob = this.onGround ? Math.sin(this.anim * 2.2) * 2 : 0;
+        const legSwing = Math.sin(this.anim * 10) * 10;
+        const armSwing = Math.cos(this.anim * 10) * 8;
+        const x = this.x;
+        const y = this.y + bob;
+
+        if (state.holdFly && !this.onGround) {
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          for (let i = 0; i < 3; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#ffb347' : '#ff7b3e';
+            ctx.beginPath();
+            ctx.ellipse(x + 20 - i * 6, y + 90 + i * 2, 10 + i * 2, 5 + i, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        ctx.fillStyle = '#d0a071';
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 18, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1f1715';
+        ctx.fillRect(x + 18, y + 10, 28, 7);
+        ctx.beginPath();
+        ctx.arc(x + 32, y + 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#5f4637';
+        ctx.fillRect(x + 20, y + 16, 24, 6);
+
+        ctx.fillStyle = '#8c2318';
+        ctx.beginPath();
+        ctx.moveTo(x + 16, y + 34);
+        ctx.lineTo(x + 48, y + 34);
+        ctx.lineTo(x + 54, y + 70);
+        ctx.lineTo(x + 10, y + 70);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#d1b24a';
+        ctx.fillRect(x + 28, y + 34, 6, 34);
+
+        ctx.fillStyle = '#2f2a2a';
+        ctx.beginPath();
+        ctx.moveTo(x + 14, y + 68);
+        ctx.lineTo(x + 50, y + 68);
+        ctx.lineTo(x + 44, y + 92);
+        ctx.lineTo(x + 20, y + 92);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#5a5252';
+        for (let i = 0; i < 4; i++) ctx.fillRect(x + 16 + i * 8, y + 70, 2, 20);
+
+        ctx.strokeStyle = '#d0a071';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 14, y + 40);
+        ctx.lineTo(x + 2, y + 50 + armSwing * 0.2);
+        ctx.moveTo(x + 50, y + 40);
+        ctx.lineTo(x + 60, y + 50 - armSwing * 0.2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x + 24, y + 92);
+        ctx.lineTo(x + 20 + legSwing * 0.35, y + 112);
+        ctx.moveTo(x + 40, y + 92);
+        ctx.lineTo(x + 44 - legSwing * 0.35, y + 112);
+        ctx.stroke();
+
+        ctx.fillStyle = '#8a5a2d';
+        ctx.fillRect(x + 13 + legSwing * 0.35, y + 109, 12, 4);
+        ctx.fillRect(x + 37 - legSwing * 0.35, y + 109, 12, 4);
+      }
+    }
+
+    class Obstacle {
+      constructor(type, x, y, w, h) {
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        this.h = h;
+        this.angle = rand(0, Math.PI * 2);
+      }
+
+      update(dt) {
+        this.x -= state.speed * dt;
+        if (this.type === 'wheel') this.angle += dt * 4.5;
+      }
+
+      offscreen() {
+        return this.x + this.w < -60;
+      }
+
+      getHitbox() {
+        if (this.type === 'spike') return { x: this.x + 5, y: this.y + 8, w: this.w - 10, h: this.h - 8 };
+        if (this.type === 'bird') return { x: this.x + 8, y: this.y + 8, w: this.w - 16, h: this.h - 10 };
+        if (this.type === 'wheel') return { x: this.x + 8, y: this.y + 8, w: this.w - 16, h: this.h - 16 };
+        return { x: this.x + 4, y: this.y + 4, w: this.w - 8, h: this.h - 4 };
+      }
+
+      draw(ctx) {
+        if (this.type === 'spike') {
+          ctx.fillStyle = '#517440';
+          const spikes = 4;
+          const step = this.w / spikes;
+          for (let i = 0; i < spikes; i++) {
+            ctx.beginPath();
+            ctx.moveTo(this.x + i * step, this.y + this.h);
+            ctx.lineTo(this.x + i * step + step / 2, this.y);
+            ctx.lineTo(this.x + (i + 1) * step, this.y + this.h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (this.type === 'log') {
+          ctx.fillStyle = '#6d4324';
+          ctx.fillRect(this.x, this.y + 10, this.w, this.h - 10);
+          ctx.fillStyle = '#8d5a34';
+          ctx.beginPath();
+          ctx.ellipse(this.x + 16, this.y + this.h / 2 + 5, 14, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(this.x + this.w - 16, this.y + this.h / 2 + 5, 14, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#3b2416';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(this.x + 14, this.y);
+          ctx.lineTo(this.x + 14, this.y + 18);
+          ctx.moveTo(this.x + this.w - 14, this.y);
+          ctx.lineTo(this.x + this.w - 14, this.y + 18);
+          ctx.stroke();
+        } else if (this.type === 'bird') {
+          ctx.fillStyle = '#2b2018';
+          ctx.beginPath();
+          ctx.ellipse(this.x + this.w / 2, this.y + this.h / 2, this.w / 2.2, this.h / 2.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(this.x + 10, this.y + 18);
+          ctx.quadraticCurveTo(this.x + this.w / 2, this.y - 8, this.x + this.w - 10, this.y + 18);
+          ctx.quadraticCurveTo(this.x + this.w / 2, this.y + 8, this.x + 10, this.y + 18);
+          ctx.fill();
+          ctx.fillStyle = '#d38b2d';
+          ctx.beginPath();
+          ctx.moveTo(this.x + this.w - 6, this.y + this.h / 2);
+          ctx.lineTo(this.x + this.w + 10, this.y + this.h / 2 - 4);
+          ctx.lineTo(this.x + this.w + 10, this.y + this.h / 2 + 4);
+          ctx.closePath();
+          ctx.fill();
+        } else if (this.type === 'wheel') {
+          const cx = this.x + this.w / 2;
+          const cy = this.y + this.h / 2;
+          const outer = this.w / 2;
+          const inner = outer * 0.58;
+
+          ctx.strokeStyle = '#725538';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.lineTo(cx, this.y + 8);
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(this.angle);
+
+          ctx.fillStyle = '#50311f';
+          for (let i = 0; i < 8; i++) {
+            ctx.rotate(Math.PI / 4);
+            ctx.beginPath();
+            ctx.moveTo(inner - 3, -6);
+            ctx.lineTo(outer + 12, 0);
+            ctx.lineTo(inner - 3, 6);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#806047';
+          ctx.beginPath();
+          ctx.arc(0, 0, outer - 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#3d2718';
+          ctx.beginPath();
+          ctx.arc(0, 0, inner, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#b18a61';
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI / 4);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(outer - 8, 0);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#c49b6d';
+          ctx.beginPath();
+          ctx.arc(0, 0, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+    }
+
+    class Collectible {
+      constructor(type, x, y) {
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.baseY = y;
+        this.t = rand(0, Math.PI * 2);
+        this.w = type === 'oil' ? 28 : 26;
+        this.h = type === 'oil' ? 34 : 26;
+      }
+
+      update(dt) {
+        this.x -= state.speed * dt;
+        this.t += dt * 4;
+        this.y = this.baseY + Math.sin(this.t) * 6;
+      }
+
+      offscreen() {
+        return this.x + this.w < -50;
+      }
+
+      getHitbox() {
+        return { x: this.x + 3, y: this.y + 3, w: this.w - 6, h: this.h - 6 };
+      }
+
+      getValue() {
+        if (this.type === 'coin') return 1;
+        if (this.type === 'gem') return 5;
+        return 3;
+      }
+
+      draw(ctx) {
+        if (this.type === 'coin') {
+          ctx.fillStyle = '#f0c33b';
+          ctx.beginPath();
+          ctx.arc(this.x + 13, this.y + 13, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffe48a';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else if (this.type === 'gem') {
+          ctx.fillStyle = '#8d50ff';
+          ctx.beginPath();
+          ctx.moveTo(this.x + 13, this.y);
+          ctx.lineTo(this.x + 26, this.y + 9);
+          ctx.lineTo(this.x + 19, this.y + 26);
+          ctx.lineTo(this.x + 7, this.y + 26);
+          ctx.lineTo(this.x, this.y + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.fillRect(this.x + 8, this.y + 4, 10, 6);
+        } else {
+          ctx.fillStyle = '#9b6c3c';
+          ctx.beginPath();
+          ctx.ellipse(this.x + 14, this.y + 18, 11, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(this.x + 10, this.y + 4, 8, 10);
+          ctx.fillStyle = '#c29b68';
+          ctx.beginPath();
+          ctx.ellipse(this.x + 14, this.y + 4, 8, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function replantTree(tree, x) {
+      tree.x = x;
+      tree.scale = rand(0.82, 1.34);
+      tree.trunkW = rand(7, 11);
+      tree.canopy1 = rand(24, 36);
+      tree.canopy2 = rand(22, 34);
+      tree.canopy3 = rand(20, 31);
+      tree.spacing = rand(60, 92);
+    }
+
+    const bg = {
+      sunX: W - 180,
+      sunY: 105,
+      layers: [
+        { speedFactor: 0.08, day: [197, 159, 141], night: [58, 72, 118], bumps: [130, 220, 170, 240, 180, 210, 140], offset: 0 },
+        { speedFactor: 0.16, day: [158, 133, 141], night: [42, 52, 92], bumps: [180, 140, 200, 160, 190, 150, 210], offset: 0 },
+        { speedFactor: 0.28, day: [126, 92, 86], night: [24, 30, 56], bumps: [110, 150, 110, 180, 120, 170, 100], offset: 0 },
+      ],
+      roadOffset: 0,
+      clouds: [
+        { x: 120, y: 90, s: 0.9 },
+        { x: 550, y: 150, s: 1.1 },
+        { x: 1010, y: 110, s: 0.95 }
+      ],
+      treeLine: [],
+      stars: []
+    };
+
+    for (let x = -60; x < W + 260; ) {
+      const tree = {};
+      replantTree(tree, x);
+      bg.treeLine.push(tree);
+      x += tree.spacing;
+    }
+
+    bg.stars = Array.from({ length: 70 }, () => ({
+      x: rand(0, W),
+      y: rand(24, GROUND_Y - 210),
+      r: rand(0.8, 2.1),
+      twinkle: rand(0, Math.PI * 2)
+    }));
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function mixColor(a, b, t) {
+      return `rgb(${Math.round(lerp(a[0], b[0], t))}, ${Math.round(lerp(a[1], b[1], t))}, ${Math.round(lerp(a[2], b[2], t))})`;
+    }
+
+    function getNightFactor() {
+      const cycle = 34;
+      const phase = (state.time % cycle) / cycle;
+      const wave = (Math.sin(phase * Math.PI * 2 - Math.PI / 2) + 1) / 2;
+      return clamp((wave - 0.22) / 0.78, 0, 1);
+    }
+
+    function getMoodLabel(night = getNightFactor()) {
+      if (night > 0.6) return 'Night';
+      if (night > 0.22) return 'Dusk';
+      return 'Day';
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = 'rgba(236, 247, 255, 0.95)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.arc(25, -8, 22, 0, Math.PI * 2);
+      ctx.arc(48, 0, 26, 0, Math.PI * 2);
+      ctx.arc(24, 12, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSilhouetteTree(tree, night) {
+      const x = tree.x;
+      const scale = tree.scale;
+      const trunkH = 70 * scale;
+      const canopyY = GROUND_Y - trunkH - 16;
+
+      ctx.fillStyle = mixColor([38, 23, 18], [10, 14, 28], night);
+      ctx.fillRect(x, GROUND_Y - trunkH, tree.trunkW, trunkH);
+
+      ctx.beginPath();
+      ctx.arc(x - 10 * scale, canopyY + 14, tree.canopy1, 0, Math.PI * 2);
+      ctx.arc(x + 10 * scale, canopyY - 2, tree.canopy2, 0, Math.PI * 2);
+      ctx.arc(x + 28 * scale, canopyY + 10, tree.canopy3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawWorldNightOverlay(night) {
+      if (night <= 0.02) return;
+
+      ctx.fillStyle = `rgba(8, 14, 34, ${0.12 + night * 0.18})`;
+      ctx.fillRect(0, 0, W, H);
+
+      const vignette = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, H * 0.82);
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vignette.addColorStop(1, `rgba(0, 0, 0, ${0.24 * night})`);
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawBackground(dt) {
+      const night = getNightFactor();
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, mixColor([245, 215, 159], [22, 30, 68], night));
+      grad.addColorStop(0.55, mixColor([239, 177, 125], [44, 58, 110], night));
+      grad.addColorStop(1, mixColor([211, 117, 79], [18, 24, 52], night));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      if (night > 0.03) {
+        for (const star of bg.stars) {
+          const alpha = night * (0.35 + 0.45 * (0.5 + Math.sin(state.time * 2 + star.twinkle) * 0.5));
+          ctx.fillStyle = `rgba(255,255,230,${alpha})`;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const sunGrad = ctx.createRadialGradient(bg.sunX, bg.sunY, 5, bg.sunX, bg.sunY, 100);
+      sunGrad.addColorStop(0, `rgba(255, 238, 176, ${0.95 - night * 0.75})`);
+      sunGrad.addColorStop(1, 'rgba(255, 238, 176, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(bg.sunX, bg.sunY, 100, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (night > 0.08) {
+        const moonX = 190;
+        const moonY = 108;
+        const moonGlow = ctx.createRadialGradient(moonX, moonY, 4, moonX, moonY, 82);
+        moonGlow.addColorStop(0, `rgba(214, 227, 255, ${0.38 * night})`);
+        moonGlow.addColorStop(1, 'rgba(214, 227, 255, 0)');
+        ctx.fillStyle = moonGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 82, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(233, 241, 255, ${0.78 * night})`;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mixColor([245, 215, 159], [22, 30, 68], night);
+        ctx.beginPath();
+        ctx.arc(moonX + 10, moonY - 6, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const cloud of bg.clouds) {
+        cloud.x -= 18 * dt * cloud.s;
+        if (cloud.x < -120) cloud.x = W + rand(20, 200);
+        ctx.save();
+        ctx.globalAlpha = 1 - night * 0.4;
+        drawCloud(cloud.x, cloud.y, cloud.s);
+        ctx.restore();
+      }
+
+      for (const layer of bg.layers) {
+        layer.offset = (layer.offset + state.speed * layer.speedFactor * dt) % W;
+        ctx.fillStyle = mixColor(layer.day, layer.night, night);
+        for (let repeat = -1; repeat <= 1; repeat++) {
+          const startX = -layer.offset + repeat * W;
+          ctx.beginPath();
+          ctx.moveTo(startX, H);
+          let x = startX;
+          for (const h of layer.bumps) {
+            ctx.quadraticCurveTo(x + 90, H - h - 30, x + 180, H - h);
+            x += 180;
+          }
+          ctx.lineTo(startX + W + 220, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      const treeSpeed = state.speed * 0.45 * dt;
+      for (const tree of bg.treeLine) tree.x -= treeSpeed;
+      for (const tree of bg.treeLine) {
+        if (tree.x < -120) {
+          let maxX = -120;
+          for (const t of bg.treeLine) {
+            if (t.x > maxX) maxX = t.x;
+          }
+          replantTree(tree, maxX + rand(60, 92));
+        }
+      }
+      for (const tree of bg.treeLine) drawSilhouetteTree(tree, night);
+
+      ctx.fillStyle = mixColor([75, 36, 24], [17, 19, 34], night);
+      ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+      ctx.fillStyle = mixColor([123, 69, 39], [35, 36, 58], night);
+      ctx.fillRect(0, GROUND_Y + 16, W, 30);
+      ctx.fillStyle = mixColor([153, 97, 58], [50, 49, 74], night);
+      ctx.fillRect(0, GROUND_Y + 46, W, 18);
+
+      bg.roadOffset = (bg.roadOffset + state.speed * dt) % 90;
+      ctx.fillStyle = `rgba(255, 214, 162, ${0.15 - night * 0.05})`;
+      for (let i = -1; i < 16; i++) {
+        ctx.fillRect(i * 90 - bg.roadOffset, GROUND_Y + 26, 45, 4);
+      }
+
+      ctx.fillStyle = mixColor([63, 107, 53], [26, 51, 36], night);
+      for (let i = 0; i < W; i += 12) {
+        const h = 8 + ((i * 17) % 12);
+        ctx.beginPath();
+        ctx.moveTo(i, GROUND_Y + 3);
+        ctx.lineTo(i + 4, GROUND_Y - h);
+        ctx.lineTo(i + 8, GROUND_Y + 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    const player = new Player();
+    let obstacles = [];
+    let collectibles = [];
+    let particles = [];
+    let obstacleTimer = 0;
+    let collectibleTimer = 0;
+    let topWheelTimer = 0;
+
+    function obstacleBoxForSpawn(obs) {
+      const box = obs.getHitbox();
+      const pad = obs.type === 'wheel' ? 100 : 56;
+      return { x: box.x - pad / 2, y: box.y - pad / 2, w: box.w + pad, h: box.h + pad };
+    }
+
+    function collectibleBoxForSpawn(item) {
+      const box = item.getHitbox();
+      return { x: box.x - 18, y: box.y - 18, w: box.w + 36, h: box.h + 36 };
+    }
+
+    function isObstaclePlacementSafe(obs) {
+      const spawnBox = obstacleBoxForSpawn(obs);
+      for (const other of obstacles) {
+        if (rectsOverlap(spawnBox, obstacleBoxForSpawn(other), 0)) return false;
+      }
+      return true;
+    }
+
+    function canPlaceCollectible(item, staged = []) {
+      const box = collectibleBoxForSpawn(item);
+      for (const obs of obstacles) {
+        if (rectsOverlap(box, obstacleBoxForSpawn(obs), 0)) return false;
+      }
+      for (const other of collectibles) {
+        if (rectsOverlap(box, collectibleBoxForSpawn(other), 0)) return false;
+      }
+      for (const other of staged) {
+        if (rectsOverlap(box, collectibleBoxForSpawn(other), 0)) return false;
+      }
+      return true;
+    }
+
+    function resetWorld() {
+      player.reset();
+      obstacles = [];
+      collectibles = [];
+      particles = [];
+      obstacleTimer = 0.8;
+      collectibleTimer = 0.5;
+      topWheelTimer = 2.5;
+      state.score = 0;
+      state.coins = 0;
+      state.gems = 0;
+      state.oils = 0;
+      state.speed = 420;
+      state.time = 0;
+      state.holdFly = false;
+      state.shake = 0;
+      state.showExitMessage = false;
+    }
+
+    function spawnObstacle() {
+      for (let tries = 0; tries < 8; tries++) {
+        const roll = Math.random();
+        let obs;
+        if (roll < 0.42) {
+          const w = rand(50, 84);
+          const h = rand(36, 54);
+          obs = new Obstacle('spike', W + 30, GROUND_Y - h, w, h);
+        } else if (roll < 0.72) {
+          const w = rand(90, 130);
+          const h = rand(28, 38);
+          obs = new Obstacle('log', W + 30, rand(185, 290), w, h);
+        } else {
+          const w = 52;
+          const h = 32;
+          obs = new Obstacle('bird', W + 30, rand(220, 430), w, h);
+        }
+
+        if (isObstaclePlacementSafe(obs)) {
+          obstacles.push(obs);
+          return;
+        }
+      }
+    }
+
+    function spawnTopWheel() {
+      for (let tries = 0; tries < 8; tries++) {
+        const size = rand(54, 70);
+        const wheel = new Obstacle('wheel', W + 30, rand(18, 78), size, size);
+        if (isObstaclePlacementSafe(wheel)) {
+          obstacles.push(wheel);
+          return;
+        }
+      }
+    }
+
+    function spawnCollectible() {
+      const roll = Math.random();
+      const type = roll < 0.62 ? 'coin' : roll < 0.85 ? 'gem' : 'oil';
+      const count = Math.random() < 0.62 ? Math.floor(rand(1, 4)) : 1;
+      const gap = 46;
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const yBase = rand(190, GROUND_Y - 80);
+        const staged = [];
+        let blocked = false;
+
+        for (let i = 0; i < count; i++) {
+          const item = new Collectible(type, W + 60 + i * gap, yBase + Math.sin(i) * 18);
+          if (!canPlaceCollectible(item, staged)) {
+            blocked = true;
+            break;
+          }
+          staged.push(item);
+        }
+
+        if (!blocked) {
+          collectibles.push(...staged);
+          return;
+        }
+      }
+    }
+
+    function burstParticles(x, y, color, amount = 8) {
+      for (let i = 0; i < amount; i++) particles.push(new Particle(x, y, color));
+    }
+
+    function setFly(active) {
+      if (state.mode === 'playing') state.holdFly = active;
+    }
+
+    function startGame() {
+      sfx.init();
+      sfx.button();
+      resetWorld();
+      state.mode = 'playing';
+      startOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+    }
+
+    function restartGame() {
+      sfx.init();
+      sfx.button();
+      resetWorld();
+      state.mode = 'playing';
+      gameOverOverlay.classList.add('hidden');
+    }
+
+    function goToMenu() {
+      sfx.init();
+      sfx.button();
+      state.mode = 'menu';
+      startOverlay.classList.remove('hidden');
+      gameOverOverlay.classList.add('hidden');
+      state.holdFly = false;
+    }
+
+    function gameOver() {
+      state.mode = 'gameover';
+      state.holdFly = false;
+      state.best = Math.max(state.best, Math.floor(state.score));
+      localStorage.setItem('burmeseRunnerBest', String(state.best));
+      finalScoreEl.textContent = Math.floor(state.score);
+      bestScoreEl.textContent = `Best: ${state.best}`;
+      gameOverOverlay.classList.remove('hidden');
+      sfx.hit();
+    }
+
+    function togglePause() {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        state.holdFly = false;
+      } else if (state.mode === 'paused') {
+        state.mode = 'playing';
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state.mode === 'menu') startGame();
+        else if (state.mode === 'gameover') restartGame();
+        else if (state.mode === 'playing') {
+          if (!e.repeat) player.boost();
+          setFly(true);
+        }
+      }
+      if (e.code === 'KeyP' && (state.mode === 'playing' || state.mode === 'paused')) {
+        togglePause();
+      }
+      if (e.code === 'Escape' && state.mode === 'playing') {
+        togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') setFly(false);
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const point = getCanvasPoint(e.clientX, e.clientY);
+      if ((state.mode === 'playing' || state.mode === 'paused') && isPauseButtonHit(point)) {
+        togglePause();
+        return;
+      }
+      if (state.mode === 'menu') startGame();
+      else if (state.mode === 'playing') {
+        player.boost();
+        setFly(true);
+      }
+    });
+
+    canvas.addEventListener('mouseup', () => setFly(false));
+    canvas.addEventListener('mouseleave', () => setFly(false));
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      if (!touch) return;
+      const point = getCanvasPoint(touch.clientX, touch.clientY);
+      if ((state.mode === 'playing' || state.mode === 'paused') && isPauseButtonHit(point)) {
+        togglePause();
+        return;
+      }
+      if (state.mode === 'menu') startGame();
+      else if (state.mode === 'playing') {
+        player.boost();
+        setFly(true);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      setFly(false);
+    }, { passive: false });
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', restartGame);
+    menuBtn.addEventListener('click', goToMenu);
+    exitBtn.addEventListener('click', () => {
+      sfx.init();
+      sfx.button();
+      state.showExitMessage = true;
+      setTimeout(() => state.showExitMessage = false, 1600);
+    });
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke, fillStyle) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      if (fill) {
+        if (fillStyle) ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+      if (stroke) ctx.stroke();
+    }
+
+    function drawMeterIcon(type, x, y) {
+      if (type === 'coin') {
+        ctx.fillStyle = '#f0c33b';
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffe48a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (type === 'gem') {
+        ctx.fillStyle = '#8d50ff';
+        ctx.beginPath();
+        ctx.moveTo(x, y - 11);
+        ctx.lineTo(x + 10, y - 3);
+        ctx.lineTo(x + 6, y + 10);
+        ctx.lineTo(x - 6, y + 10);
+        ctx.lineTo(x - 10, y - 3);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#9b6c3c';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 3, 9, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(x - 4, y - 10, 8, 9);
+        ctx.fillStyle = '#c29b68';
+        ctx.beginPath();
+        ctx.ellipse(x, y - 10, 7, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function update(dt) {
+      if (state.mode !== 'playing') return;
+
+      state.time += dt;
+      state.speed += dt * 6.5;
+      state.score += dt * 0.9;
+      state.shake = Math.max(0, state.shake - dt * 5);
+
+      sfx.tick(dt);
+      player.update(dt);
+
+      obstacleTimer -= dt;
+      collectibleTimer -= dt;
+      topWheelTimer -= dt;
+
+      if (obstacleTimer <= 0) {
+        spawnObstacle();
+        obstacleTimer = rand(1.0, 1.65) / Math.min(1.45, state.speed / 420);
+      }
+
+      if (topWheelTimer <= 0) {
+        spawnTopWheel();
+        topWheelTimer = rand(2.2, 3.5);
+      }
+
+      if (collectibleTimer <= 0) {
+        spawnCollectible();
+        collectibleTimer = rand(0.7, 1.25);
+      }
+
+      for (const obs of obstacles) obs.update(dt);
+      for (const item of collectibles) item.update(dt);
+      for (const p of particles) p.update(dt);
+
+      obstacles = obstacles.filter(o => !o.offscreen());
+      collectibles = collectibles.filter(c => !c.offscreen());
+      particles = particles.filter(p => p.life > 0);
+
+      const playerBox = player.getHitbox();
+
+      for (const obs of obstacles) {
+        if (aabb(playerBox, obs.getHitbox())) {
+          state.shake = 1;
+          gameOver();
+          return;
+        }
+      }
+
+      collectibles = collectibles.filter(item => {
+        if (aabb(playerBox, item.getHitbox())) {
+          const value = item.getValue();
+          state.score += value;
+
+          if (item.type === 'coin') {
+            state.coins += 1;
+            burstParticles(item.x + item.w / 2, item.y + item.h / 2, '#ffd35d', 7);
+            sfx.collectCoin();
+          } else if (item.type === 'gem') {
+            state.gems += 1;
+            burstParticles(item.x + item.w / 2, item.y + item.h / 2, '#b189ff', 10);
+            sfx.collectGem();
+          } else {
+            state.oils += 1;
+            burstParticles(item.x + item.w / 2, item.y + item.h / 2, '#d7a06d', 8);
+            sfx.collectCoin();
+          }
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function drawUI() {
+      roundRect(ctx, 20, 18, 180, 54, 18, true, false, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = '#fff7ea';
+      ctx.font = 'bold 20px Arial';
+      ctx.fillText('Score', 38, 52);
+      ctx.fillStyle = '#ffe48f';
+      ctx.font = 'bold 28px Arial';
+      ctx.fillText(String(Math.floor(state.score)), 108, 52);
+
+      const night = getNightFactor();
+      const mood = getMoodLabel(night);
+      roundRect(ctx, 214, 18, 108, 54, 18, true, false, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = '#fff7ea';
+      ctx.font = 'bold 14px Arial';
+      ctx.fillText('Mood', 235, 39);
+      ctx.fillStyle = night > 0.6 ? '#c8d6ff' : night > 0.22 ? '#ffd49a' : '#ffe48f';
+      ctx.font = 'bold 22px Arial';
+      ctx.fillText(mood, 235, 62);
+
+      roundRect(ctx, 20, 82, 286, 60, 18, true, false, 'rgba(0,0,0,0.22)');
+      drawMeterIcon('coin', 48, 112);
+      ctx.fillStyle = '#fff7ea';
+      ctx.font = 'bold 22px Arial';
+      ctx.fillText(`x ${state.coins}`, 64, 120);
+
+      drawMeterIcon('gem', 142, 112);
+      ctx.fillText(`x ${state.gems}`, 158, 120);
+
+      drawMeterIcon('oil', 236, 112);
+      ctx.fillText(`x ${state.oils}`, 252, 120);
+
+      const bx = W - 94;
+      const by = 18;
+      roundRect(ctx, bx, by, 62, 54, 18, true, false, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = '#fff7ea';
+      if (state.mode === 'paused') {
+        ctx.beginPath();
+        ctx.moveTo(bx + 22, by + 15);
+        ctx.lineTo(bx + 22, by + 39);
+        ctx.lineTo(bx + 42, by + 27);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillRect(bx + 18, by + 14, 8, 26);
+        ctx.fillRect(bx + 36, by + 14, 8, 26);
+      }
+
+      if (state.mode === 'paused') {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#fff7ea';
+        ctx.font = 'bold 52px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Paused', W / 2, H / 2 - 10);
+        ctx.font = '18px Arial';
+        ctx.fillText('Press P or tap top-right button to continue', W / 2, H / 2 + 28);
+        ctx.textAlign = 'left';
+      }
+
+      if (state.mode === 'menu' && state.showExitMessage) {
+        roundRect(ctx, W / 2 - 170, H - 110, 340, 48, 16, true, false, 'rgba(0,0,0,0.35)');
+        ctx.fillStyle = '#fff7ea';
+        ctx.font = '18px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Exit button cannot close this tab here 😄', W / 2, H - 80);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function draw(dt) {
+      let shakeX = 0;
+      let shakeY = 0;
+      if (state.shake > 0) {
+        shakeX = rand(-8, 8) * state.shake;
+        shakeY = rand(-6, 6) * state.shake;
+      }
+
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      drawBackground(dt);
+
+      for (const item of collectibles) item.draw(ctx);
+      for (const obs of obstacles) obs.draw(ctx);
+      player.draw(ctx);
+      for (const p of particles) p.draw(ctx);
+
+      const night = getNightFactor();
+      drawWorldNightOverlay(night);
+      if (night > 0.18) {
+        const glowX = player.x + player.w / 2;
+        const glowY = player.y + player.h / 2;
+        const glow = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, 120);
+        glow.addColorStop(0, `rgba(255, 210, 130, ${0.13 * night})`);
+        glow.addColorStop(1, 'rgba(255, 210, 130, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(glowX - 130, glowY - 130, 260, 260);
+      }
+
+      ctx.restore();
+      drawUI();
+    }
+
+    resetWorld();
+    draw(1 / 60);
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw(dt);
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
